@@ -1,86 +1,70 @@
 # claude-profile
 
-Manage multiple [Claude Code](https://code.claude.com) configuration profiles. Switch between work and personal accounts, different MCP server setups, or separate settings without logging in and out.
+Manage multiple [Claude Code](https://code.claude.com) configuration profiles. Switch between work and personal accounts, different plugin and skill sets, or separate settings without logging in and out.
 
-This is a fork of [quinnjr/claude-code-profiles](https://github.com/quinnjr/claude-code-profiles) for bash and zsh only. It drops per-directory profile switching (and the prompt hook it needs), the self-update, and Windows support.
+This is a personal fork of [quinnjr/claude-code-profiles](https://github.com/quinnjr/claude-code-profiles) for bash and zsh. It drops per-directory profile switching (and the prompt hook it needs), the self-update, Windows support, the installer, and the default profile with its `claude` wrapper.
 
-Each profile is a complete, isolated Claude Code configuration directory (settings, credentials, MCP servers, CLAUDE.md, history -- everything). Once configured, `claude` automatically uses your active profile -- no special launch command needed.
+Each profile is a complete, isolated Claude Code configuration directory (settings, credentials, MCP servers, plugins, history -- everything). Plain `claude` keeps using `~/.claude` until you switch a shell to a profile.
 
-## Install
+## Setup
 
-**Linux / macOS / WSL:**
+Clone the repo and load the script from your shell's startup file:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/skyosev/claude-code-profiles/main/install.sh | sh
+git clone git@github.com:skyosev/claude-code-profiles.git ~/code/claude-code-profiles
+echo '. ~/code/claude-code-profiles/claude-profile.sh' >> ~/.bashrc   # or ~/.zshrc
 ```
 
-The installer downloads the script and configures your shell. **Restart your shell** (or open a new terminal) after installing. To update, run the installer again.
+Open a new shell. To update, run `git pull` in the clone.
 
 ## Quick Start
 
 ```sh
-# Create profiles
+# Create a profile
 claude-profile create work
-claude-profile create personal
 
-# Set a default
-claude-profile default work
-
-# Just use claude — it automatically uses your default profile
-claude
-claude --resume
-claude -p "explain this code"
+# Switch this shell to it
+claude-profile use work
+claude                  # uses the "work" profile
 ```
+
+Other shells, the IDE and scripts keep using `~/.claude`.
 
 ## Commands
 
 | Command | Description |
 |---------|-------------|
-| `claude-profile` | Show current profile status |
-| `claude-profile use <name>` | Switch to a profile for this session |
+| `claude-profile list` | List all profiles; `>` marks the active one. Also runs with no command |
+| `claude-profile use <name>` | Switch this shell to a profile |
 | `claude-profile create <name>` | Create a new profile |
-| `claude-profile list` | List all profiles |
-| `claude-profile default [name]` | Get or set the default profile |
-| `claude-profile skills` | List pool skills and their status for the profile |
+| `claude-profile which <name>` | Show a profile's config directory |
+| `claude-profile delete <name>` | Delete a profile (with confirmation) |
+| `claude-profile skills` | List pool skills and their status for the active profile |
 | `claude-profile skills register <name> <path>` | Add a skill directory to the shared pool |
-| `claude-profile skills unregister [--force] <name>` | Remove a skill from the pool |
+| `claude-profile skills unregister <name>` | Remove a skill from the pool |
 | `claude-profile skills add <skill> [profile]` | Add a pool skill to a profile |
 | `claude-profile skills remove <skill> [profile]` | Remove a pool skill from a profile |
 | `claude-profile skills set <s1,s2,...> [profile]` | Replace a profile's skill selection |
-| `claude-profile skills reset [profile]` | Back to the default (all pool skills) |
 | `claude-profile skills sync [profile\|--all]` | Re-materialize skill links |
-| `claude-profile delete <name>` | Delete a profile (with confirmation) |
-| `claude-profile which [name]` | Show the config directory path |
-| `claude-profile version` | Show the installed version |
 | `claude-profile help` | Show help |
 
 ## How It Works
 
-Claude Code supports a `CLAUDE_CONFIG_DIR` environment variable that redirects where it stores configuration and data. `claude-profile` provides a `claude()` shell function that wraps the real `claude` binary:
+Claude Code reads its configuration and data from the directory in the `CLAUDE_CONFIG_DIR` environment variable, or from `~/.claude` when the variable is unset. `claude-profile use <name>` exports `CLAUDE_CONFIG_DIR` for the current shell, and the real `claude` binary reads it. Nothing wraps or replaces the `claude` command.
 
-1. Before each invocation, the wrapper checks if a default profile exists and auto-sets `CLAUDE_CONFIG_DIR`.
-2. If `CLAUDE_CONFIG_DIR` is already set (e.g., via `claude-profile use`), it is used as-is.
-3. The real `claude` binary is then called with all your arguments.
+The switch lasts until you close the shell or run `claude-profile use` again.
 
-This means you never need to think about profiles during normal use -- just run `claude` as you always have.
+### Global CLAUDE.md
 
-### Session Override
+Claude Code reads the user-level `CLAUDE.md` from the config directory only, so a new profile would start without your global instructions. `claude-profile create` therefore links `<profile>/CLAUDE.md` to `~/.claude/CLAUDE.md` when that file exists.
 
-To temporarily use a different profile in the current shell session:
-
-```sh
-# Temporarily use a different profile
-claude-profile use personal
-claude                          # uses "personal" for this shell session
-```
-
-The override lasts until you close the shell or run `claude-profile use` again.
+The profile follows every change to the global file. Claude's own Edit and Write tools do not write through the link. To give a profile its own instructions, replace the link with a regular file.
 
 ### Per-Profile Skills
 
 Skills usually have to be curated by hand per config directory. `claude-profile`
 can instead manage them from a **shared pool** at `<data-dir>/skills/`
-(next to your profile directories), with each profile selecting the subset
+(next to your profile directories), with each profile selecting the skills
 it wants — so a `backend` profile only loads backend skills, keeping
 context lean:
 
@@ -89,11 +73,11 @@ context lean:
 claude-profile skills register api-design ~/skills/api-design
 claude-profile skills register ui-design  ~/skills/ui-design
 
-# Pick subsets per profile
+# Pick the skills per profile
 claude-profile skills set api-design backend
 claude-profile skills set ui-design frontend
 
-# Or tweak incrementally
+# Or tweak one at a time
 claude-profile skills add ui-design backend
 claude-profile skills remove ui-design backend
 ```
@@ -104,22 +88,19 @@ How it works:
   profiles refer to.
 - A profile's selection lives in `<profile>/skills.conf` — plain text, one
   skill name per line, `#` comments allowed. **No `skills.conf` means the
-  profile gets every pool skill**, so existing profiles keep working
-  unchanged. An empty file means none.
+  profile gets no skills**, so a new profile starts empty.
 - Syncing materializes the selection as links in `<profile>/skills/`. The
   tool only ever creates or removes links that point into the pool —
   hand-made symlinks, real directories, and files in `<profile>/skills/`
   are never touched (a name collision is reported and the unmanaged entry
   wins).
-- Links update only when you run a `skills` command (or at
-  `claude-profile create`) — switching profiles does no filesystem work.
-  After registering or unregistering pool skills, run
-  `claude-profile skills sync --all` to propagate.
+- Links update only when you run a `skills` command — switching profiles
+  does no filesystem work. After unregistering a pool skill, run
+  `claude-profile skills sync --all` to remove its links from profiles.
 - The profile name `skills` is reserved for the pool directory.
 
-Filtered profiles are annotated in `claude-profile list` (e.g.
-`work [skills: 3/12]`) and in the bare `claude-profile` status output
-(`Skills: 3 of 12 pool skills (filtered)`).
+`claude-profile list` shows each profile's selection against the pool
+(e.g. `work [skills: 3/12]`).
 
 ### Profile Storage
 
@@ -129,27 +110,11 @@ Each profile directory is a complete Claude Code config directory. After creatin
 
 ### Profile Names
 
-Profile names can contain letters, digits, hyphens, and underscores. Examples: `work`, `personal`, `client-acme`, `side_project`.
+Profile names can contain letters, digits, hyphens, and underscores, and must not start with a hyphen. Examples: `work`, `personal`, `client-acme`, `side_project`.
 
 ## Platform Support
 
 `claude-profile.sh` runs on Linux, macOS and WSL, sourced into bash or zsh.
-
-## Manual Install
-
-If you prefer not to use the install script:
-
-**Linux / macOS / WSL:**
-
-```sh
-# Download
-mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/claude-profile"
-curl -fsSL https://raw.githubusercontent.com/skyosev/claude-code-profiles/main/claude-profile.sh \
-  -o "${XDG_DATA_HOME:-$HOME/.local/share}/claude-profile/claude-profile.sh"
-
-# Add to shell profile (.bashrc or .zshrc)
-echo '. "${XDG_DATA_HOME:-$HOME/.local/share}/claude-profile/claude-profile.sh"' >> ~/.bashrc
-```
 
 ## License
 
