@@ -3,10 +3,10 @@ set -e
 
 # claude-code-profiles installer
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/quinnjr/claude-code-profiles/main/install.sh | sh
-#   wget -qO- https://raw.githubusercontent.com/quinnjr/claude-code-profiles/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/skyosev/claude-code-profiles/main/install.sh | sh
+#   wget -qO- https://raw.githubusercontent.com/skyosev/claude-code-profiles/main/install.sh | sh
 
-REPO_BASE="https://raw.githubusercontent.com/quinnjr/claude-code-profiles/main"
+REPO_BASE="https://raw.githubusercontent.com/skyosev/claude-code-profiles/main"
 
 # --- Helpers ---
 
@@ -66,17 +66,9 @@ detect_platform() {
         Darwin)
             PLATFORM="macos"
             ;;
-        MINGW*|MSYS*|CYGWIN*)
-            PLATFORM="gitbash"
-            ;;
         *)
-            # Some MSYS2 builds report a non-standard uname; fall back to MSYSTEM.
-            if [ -n "${MSYSTEM:-}" ]; then
-                PLATFORM="gitbash"
-            else
-                PLATFORM="unknown"
-                warn "Unrecognized platform: $_os (proceeding anyway)"
-            fi
+            PLATFORM="unknown"
+            warn "Unrecognized platform: $_os (proceeding anyway)"
             ;;
     esac
 }
@@ -116,7 +108,7 @@ main() {
     if download_file "${REPO_BASE}/VERSION" "${INSTALL_DIR}/VERSION"; then
         info "Installed: ${INSTALL_DIR}/VERSION"
     else
-        warn "Could not download VERSION file. Update notifications will show 'unknown' until the next successful 'claude-profile update'."
+        warn "Could not download VERSION file. 'claude-profile version' will show 'unknown'."
     fi
 
     # Detect shell profile and auto-append source line
