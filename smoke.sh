@@ -35,6 +35,8 @@ has   "list"                      "  work"                           'claude-pro
 exact "plain claude keeps ~/.claude" "CFG=<unset>"                   'claude'
 exact "use home"                  "Switched to profile: home
 CFG=$P/home"                                                         'claude-profile use home; claude'
+exact "off"                       "Switched to ~/.claude
+CFG=<unset>"                                                         'claude-profile use home >/dev/null; claude-profile off; claude'
 exact "which home"                "$P/home"                          'claude-profile which home'
 has   "which needs a name"        "usage: claude-profile which <name>" 'claude-profile which'
 has   "reject ../x"               "invalid profile name"             'claude-profile create ../x'

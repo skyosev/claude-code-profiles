@@ -2,8 +2,6 @@
 
 Manage multiple [Claude Code](https://code.claude.com) configuration profiles. Switch between work and personal accounts, different plugin and skill sets, or separate settings without logging in and out.
 
-This is a personal fork of [quinnjr/claude-code-profiles](https://github.com/quinnjr/claude-code-profiles) for bash and zsh. It drops per-directory profile switching (and the prompt hook it needs), the self-update, Windows support, the installer, and the default profile with its `claude` wrapper.
-
 Each profile is a complete, isolated Claude Code configuration directory (settings, credentials, MCP servers, plugins, history -- everything). Plain `claude` keeps using `~/.claude` until you switch a shell to a profile.
 
 ## Setup
@@ -26,6 +24,9 @@ claude-profile create work
 # Switch this shell to it
 claude-profile use work
 claude                  # uses the "work" profile
+
+# Switch this shell back to ~/.claude
+claude-profile off
 ```
 
 Other shells, the IDE and scripts keep using `~/.claude`.
@@ -36,6 +37,7 @@ Other shells, the IDE and scripts keep using `~/.claude`.
 |---------|-------------|
 | `claude-profile list` | List all profiles; `>` marks the active one. Also runs with no command |
 | `claude-profile use <name>` | Switch this shell to a profile |
+| `claude-profile off` | Switch this shell back to `~/.claude` |
 | `claude-profile create <name>` | Create a new profile |
 | `claude-profile which <name>` | Show a profile's config directory |
 | `claude-profile delete <name>` | Delete a profile (with confirmation) |
@@ -52,7 +54,7 @@ Other shells, the IDE and scripts keep using `~/.claude`.
 
 Claude Code reads its configuration and data from the directory in the `CLAUDE_CONFIG_DIR` environment variable, or from `~/.claude` when the variable is unset. `claude-profile use <name>` exports `CLAUDE_CONFIG_DIR` for the current shell, and the real `claude` binary reads it. Nothing wraps or replaces the `claude` command.
 
-The switch lasts until you close the shell or run `claude-profile use` again.
+The switch lasts until you close the shell, run `claude-profile use` again, or run `claude-profile off`, which unsets `CLAUDE_CONFIG_DIR`.
 
 ### Global CLAUDE.md
 

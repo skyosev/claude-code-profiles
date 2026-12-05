@@ -4,7 +4,7 @@
 #   . /path/to/claude-code-profiles/claude-profile.sh
 #
 # Provides:
-#   claude-profile   — manage profiles (list, use, create, which, delete, skills)
+#   claude-profile   — manage profiles (list, use, off, create, which, delete, skills)
 #
 # Supports bash and zsh on Linux, macOS and WSL.
 
@@ -240,6 +240,11 @@ claude-profile() {
             fi
             export CLAUDE_CONFIG_DIR="$_cp_dir"
             printf 'Switched to profile: %s\n' "$_cp_name"
+            ;;
+
+        off)
+            unset CLAUDE_CONFIG_DIR
+            printf 'Switched to ~/.claude\n'
             ;;
 
         create)
@@ -584,6 +589,7 @@ Usage: claude-profile [command] [args...]
 Commands:
     list, ls                List all profiles (also with no command)
     use <name>              Switch this shell session to the named profile
+    off                     Switch this shell session back to ~/.claude
     create <name>           Create a new profile, linking ~/.claude/CLAUDE.md
     which <name>            Show a profile's config directory
     delete <name>           Delete a profile
@@ -616,6 +622,7 @@ Examples:
     claude-profile skills set humanize,optimize work
     claude-profile use work
     claude                          # runs with the "work" profile
+    claude-profile off              # back to ~/.claude
 HELPEOF
             ;;
 

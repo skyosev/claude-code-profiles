@@ -20,6 +20,7 @@ Profile data lives at `$XDG_DATA_HOME/claude-profiles/` (default `~/.local/share
 |---------|-------------|
 | `claude-profile`, `claude-profile list` | List all profiles (marks the active one) |
 | `claude-profile use <name>` | Switch to a profile for the current session |
+| `claude-profile off` | Unset `CLAUDE_CONFIG_DIR` for the current session (back to `~/.claude`) |
 | `claude-profile create <name>` | Create a new profile |
 | `claude-profile which <name>` | Show a profile's config directory |
 | `claude-profile delete <name>` | Delete a profile (with confirmation) |
