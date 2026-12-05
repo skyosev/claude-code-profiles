@@ -41,7 +41,7 @@ Other shells, the IDE and scripts keep using `~/.claude`.
 | `claude-profile create <name>` | Create a new profile |
 | `claude-profile which <name>` | Show a profile's config directory |
 | `claude-profile delete <name>` | Delete a profile (with confirmation) |
-| `claude-profile skills` | List pool skills and their status for the active profile |
+| `claude-profile skills` | List the active profile's skills: pool skills with their status, then copies and links outside the pool |
 | `claude-profile skills register <name> <path>` | Add a skill directory to the shared pool |
 | `claude-profile skills unregister <name>` | Remove a skill from the pool |
 | `claude-profile skills add <skill> [profile]` | Add a pool skill to a profile |
@@ -125,6 +125,7 @@ claude-profile skills install work vercel-labs/agent-skills --skill frontend-des
   is installed.
 - A skill that already exists in the profile is never replaced. To update
   one, delete its folder and install it again.
+- `claude-profile skills` lists installed skills as `copy (not in pool)`.
 
 ### Profile Storage
 

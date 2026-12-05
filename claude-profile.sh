@@ -566,10 +566,6 @@ claude-profile() {
                     ;;
 
                 "")
-                    if [ ! -d "$_cp_sk_pool" ]; then
-                        printf 'No skill pool yet. Register a skill with: claude-profile skills register <name> <path>\n'
-                        return 0
-                    fi
                     _cp_skills_profile "" || return 1
                     _cp_sk_pdir="${_cp_data}/${_cp_sp_name}"
                     printf "Profile: %s\n" "$_cp_sp_name"
@@ -600,8 +596,23 @@ claude-profile() {
                         fi
                         printf '  %-24s %s\n' "$_cp_sk_n" "$_cp_sk_status"
                     done
+                    # Then what the pool does not name: copies from
+                    # 'skills install' and entries added by hand.
+                    [ -n "$(ls "${_cp_sk_pdir}/skills" 2>/dev/null)" ] && for _cp_sk_e in "${_cp_sk_pdir}/skills"/*; do
+                        [ -d "$_cp_sk_e" ] || [ -L "$_cp_sk_e" ] || continue
+                        _cp_sk_n="${_cp_sk_e##*/}"
+                        if [ -e "${_cp_sk_pool}/${_cp_sk_n}" ] || [ -L "${_cp_sk_pool}/${_cp_sk_n}" ]; then
+                            continue
+                        fi
+                        _cp_sk_found=1
+                        _cp_sk_status="copy (not in pool)"
+                        if [ -L "$_cp_sk_e" ]; then
+                            _cp_sk_status="link (not in pool)"
+                        fi
+                        printf '  %-24s %s\n' "$_cp_sk_n" "$_cp_sk_status"
+                    done
                     if [ "$_cp_sk_found" -eq 0 ]; then
-                        printf '  (pool is empty)\n'
+                        printf '  (no skills)\n'
                     fi
                     ;;
 
@@ -623,7 +634,7 @@ Commands:
     create <name>           Create a new profile, linking ~/.claude/CLAUDE.md
     which <name>            Show a profile's config directory
     delete <name>           Delete a profile
-    skills                  List pool skills and their status for the profile
+    skills                  List the active profile's skills and their status
     skills register <name> <path>
                             Add a skill directory to the shared pool
     skills unregister <name>
