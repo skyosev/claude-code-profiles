@@ -65,6 +65,10 @@ exact "install relays to npx"     "skills add owner/repo --skill fetched -a clau
 exact "installed skill is a copy" "fetched"                          '[ -L "$P/work/skills/fetched" ] || cat "$P/work/skills/fetched/SKILL.md"'
 exact "install cleans up"         "<>"                               'printf "<%s>" "$(ls "$T/tmp")"'
 exact "install never overwrites"  "mine"                             'echo mine > "$P/work/skills/fetched/SKILL.md"; claude-profile skills install work owner/repo --skill fetched >/dev/null 2>&1; cat "$P/work/skills/fetched/SKILL.md"'
+exact "install defaults to active profile" "fetched
+skills add https://host/o/r/tree/main/x -a claude-code --copy -y" 'claude-profile use p3 >/dev/null; claude-profile skills install https://host/o/r/tree/main/x >/dev/null; cat "$P/p3/skills/fetched/SKILL.md" "$T/npx.log"'
+has   "install, mistyped profile" "profile 'nope' does not exist"    'claude-profile skills install nope owner/repo'
+has   "install by name, no source" "usage: claude-profile skills install [profile] <source>" 'claude-profile skills install work'
 has   "skills lists installed copy" "$(printf '%-24s %s' fetched 'copy (not in pool)')" 'claude-profile use work >/dev/null; claude-profile skills'
 has   "skills lists foreign link" "$(printf '%-24s %s' ext 'link (not in pool)')" 'ln -s "$T/src/alpha" "$P/work/skills/ext"; claude-profile use work >/dev/null; claude-profile skills; rm "$P/work/skills/ext"'
 has   "list counts copied skills" "work [skills: 1]"                 'claude-profile list'

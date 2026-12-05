@@ -44,11 +44,13 @@ under the pool directory — anything else in `<profile>/skills/`
 (hand-made symlinks, real dirs) is never touched; name collisions warn
 and the unmanaged entry wins. Sync never runs on `use`.
 
-`skills install <profile> <source> [options]` runs `npx skills add
+`skills install [profile] <source> [options]` runs `npx skills add
 <source> [options] -a claude-code --copy -y` in a `mktemp -d` directory
 (project scope, so `~/.agents` and the global lock stay untouched), then
 moves each folder from its `.claude/skills/` into `<profile>/skills/`. The
 copies are unmanaged entries; existing entries are never replaced.
+Every source contains `/` or `:` and no profile name does, so a first
+argument without them is the profile; otherwise the active profile is used.
 `list` counts every skill directory or link in `<profile>/skills/`.
 
 ## Validation Rules

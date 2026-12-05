@@ -512,12 +512,20 @@ claude-profile() {
 
                 install)
                     shift
-                    if [ -z "${1:-}" ] || [ -z "${2:-}" ]; then
-                        _cp_die "usage: claude-profile skills install <profile> <source> [npx skills add options]"
+                    # A source always contains '/' or ':' (a link, owner/repo,
+                    # a path) and a profile name never does, so a first
+                    # argument without them names the profile. Otherwise the
+                    # active profile is used.
+                    _cp_sk_pname=""
+                    case "${1:-}" in
+                        ""|*/*|*:*) ;;
+                        *) _cp_sk_pname="$1"; shift ;;
+                    esac
+                    if [ -z "${1:-}" ]; then
+                        _cp_die "usage: claude-profile skills install [profile] <source> [npx skills add options]"
                         return 1
                     fi
-                    _cp_skills_profile "$1" || return 1
-                    shift
+                    _cp_skills_profile "$_cp_sk_pname" || return 1
                     _cp_sk_sdir="${_cp_data}/${_cp_sp_name}/skills"
                     _cp_sk_tmp=$(mktemp -d) || { _cp_die "could not create a temporary directory"; return 1; }
                     # A project-scope install into a throwaway directory keeps
@@ -645,7 +653,7 @@ Commands:
                             Remove a pool skill from a profile
     skills set <s1,s2,...> [profile]
                             Replace a profile's skill selection
-    skills install <profile> <source> [npx skills add options]
+    skills install [profile] <source> [npx skills add options]
                             Copy skills from npx skills into a profile
     skills sync [profile|--all]
                             Re-materialize skill links
@@ -663,7 +671,8 @@ entries in <profile>/skills are never touched.
 the downloaded skills into <profile>/skills as plain copies, outside the
 pool and unknown to npx skills. Pick skills with --skill <name>; without
 it, every skill in the source is installed. Existing entries are never
-replaced.
+replaced. Without a profile name it installs into the active profile; a
+source always contains '/' or ':', so write a local folder as ./name.
 
 Examples:
     claude-profile create work
