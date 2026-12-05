@@ -24,7 +24,7 @@ Profile data lives at `$XDG_DATA_HOME/claude-profiles/` (default `~/.local/share
 | `claude-profile create <name>` | Create a new profile |
 | `claude-profile which <name>` | Show a profile's config directory |
 | `claude-profile delete <name>` | Delete a profile (with confirmation) |
-| `claude-profile skills ...` | Manage the shared skill pool and per-profile selections (see below) |
+| `claude-profile skills ...` | Manage the shared skill pool and per-profile selections, or copy skills in with `npx skills` (see below) |
 | `claude-profile help` | Show help |
 
 ## Per-Profile Skills
@@ -43,6 +43,13 @@ create missing ones. A link is *managed* iff its literal target lies
 under the pool directory — anything else in `<profile>/skills/`
 (hand-made symlinks, real dirs) is never touched; name collisions warn
 and the unmanaged entry wins. Sync never runs on `use`.
+
+`skills install <profile> <source> [options]` runs `npx skills add
+<source> [options] -a claude-code --copy -y` in a `mktemp -d` directory
+(project scope, so `~/.agents` and the global lock stay untouched), then
+moves each folder from its `.claude/skills/` into `<profile>/skills/`. The
+copies are unmanaged entries; existing entries are never replaced.
+`list` counts every skill directory or link in `<profile>/skills/`.
 
 ## Validation Rules
 

@@ -47,6 +47,7 @@ Other shells, the IDE and scripts keep using `~/.claude`.
 | `claude-profile skills add <skill> [profile]` | Add a pool skill to a profile |
 | `claude-profile skills remove <skill> [profile]` | Remove a pool skill from a profile |
 | `claude-profile skills set <s1,s2,...> [profile]` | Replace a profile's skill selection |
+| `claude-profile skills install <profile> <source> [options]` | Copy skills from `npx skills` into a profile |
 | `claude-profile skills sync [profile\|--all]` | Re-materialize skill links |
 | `claude-profile help` | Show help |
 
@@ -101,8 +102,29 @@ How it works:
   `claude-profile skills sync --all` to remove its links from profiles.
 - The profile name `skills` is reserved for the pool directory.
 
-`claude-profile list` shows each profile's selection against the pool
-(e.g. `work [skills: 3/12]`).
+`claude-profile list` shows how many skills each profile's `skills/`
+folder holds (e.g. `work [skills: 3]`), whether they come from the pool,
+`skills install` or your own hands.
+
+### Installing Skills with npx skills
+
+`claude-profile skills install` uses [`npx skills`](https://www.npmjs.com/package/skills)
+only to download skills, and copies them into one profile:
+
+```sh
+claude-profile skills install work vercel-labs/agent-skills --skill frontend-design
+```
+
+- It runs `npx skills add <source> [options] -a claude-code --copy -y` in a
+  temporary directory, then moves each downloaded skill into
+  `<profile>/skills/` as a plain folder.
+- `npx skills` never sees the profile: nothing lands in `~/.agents`, its
+  global lock file or `npx skills list -g`, and your shell does not switch
+  profiles.
+- Pick skills with `--skill <name>`. Without it, every skill in the source
+  is installed.
+- A skill that already exists in the profile is never replaced. To update
+  one, delete its folder and install it again.
 
 ### Profile Storage
 

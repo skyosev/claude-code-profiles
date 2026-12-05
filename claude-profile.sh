@@ -119,9 +119,9 @@ _cp_read_manifest() {
     return 0
 }
 
-# Prints the names of every skill registered in pool directory $1,
-# including dangling registrations (link whose source is gone).
-_cp_pool_skills() {
+# Prints the name of every skill directory or link in directory $1,
+# including dangling links.
+_cp_skill_names() {
     [ -d "$1" ] || return 0
     # The ls guard keeps zsh's nomatch from aborting on an empty glob.
     [ -n "$(ls "$1" 2>/dev/null)" ] || return 0
@@ -292,14 +292,13 @@ claude-profile() {
                 esac
             fi
             _cp_found=0
-            _cp_pool_n=$(_cp_pool_skills "${_cp_data}/skills" | grep -c .)
             for _cp_entry in "$_cp_data"/*/; do
                 [ -d "$_cp_entry" ] || continue
                 _cp_entry_name=$(basename "$_cp_entry")
                 [ "$_cp_entry_name" = "skills" ] && continue
                 _cp_found=1
-                _cp_sk_n=$(_cp_read_manifest "${_cp_entry%/}/skills.conf" 2>/dev/null | grep -c .)
-                _cp_sk_note=" [skills: ${_cp_sk_n}/${_cp_pool_n}]"
+                _cp_sk_n=$(_cp_skill_names "${_cp_entry%/}/skills" | grep -c .)
+                _cp_sk_note=" [skills: ${_cp_sk_n}]"
                 if [ "$_cp_entry_name" = "$_cp_active" ]; then
                     printf '> %s (active)%s\n' "$_cp_entry_name" "$_cp_sk_note"
                 else
@@ -511,6 +510,37 @@ claude-profile() {
                     printf "Set skills for profile '%s'\n" "$_cp_sp_name"
                     ;;
 
+                install)
+                    shift
+                    if [ -z "${1:-}" ] || [ -z "${2:-}" ]; then
+                        _cp_die "usage: claude-profile skills install <profile> <source> [npx skills add options]"
+                        return 1
+                    fi
+                    _cp_skills_profile "$1" || return 1
+                    shift
+                    _cp_sk_sdir="${_cp_data}/${_cp_sp_name}/skills"
+                    _cp_sk_tmp=$(mktemp -d) || { _cp_die "could not create a temporary directory"; return 1; }
+                    # A project-scope install into a throwaway directory keeps
+                    # npx skills away from ~/.agents and its global lock file.
+                    # -y skips its project/global prompt. -a goes last because
+                    # it takes several values.
+                    if ! (cd "$_cp_sk_tmp" && npx skills add "$@" -a claude-code --copy -y); then
+                        rm -rf "$_cp_sk_tmp"
+                        return 1
+                    fi
+                    mkdir -p "$_cp_sk_sdir" || { rm -rf "$_cp_sk_tmp"; _cp_die "cannot create ${_cp_sk_sdir}"; return 1; }
+                    _cp_skill_names "${_cp_sk_tmp}/.claude/skills" | while IFS= read -r _cp_sk_n; do
+                        _cp_sk_dst="${_cp_sk_sdir}/${_cp_sk_n}"
+                        if [ -e "$_cp_sk_dst" ] || [ -L "$_cp_sk_dst" ]; then
+                            _cp_die "skill '${_cp_sk_n}' already exists at ${_cp_sk_dst}; not replacing it"
+                            continue
+                        fi
+                        mv "${_cp_sk_tmp}/.claude/skills/${_cp_sk_n}" "$_cp_sk_dst" \
+                            && printf 'Installed skill: %s -> %s\n' "$_cp_sk_n" "$_cp_sk_dst"
+                    done
+                    rm -rf "$_cp_sk_tmp"
+                    ;;
+
                 sync)
                     shift
                     if [ -n "${2:-}" ]; then
@@ -604,6 +634,8 @@ Commands:
                             Remove a pool skill from a profile
     skills set <s1,s2,...> [profile]
                             Replace a profile's skill selection
+    skills install <profile> <source> [npx skills add options]
+                            Copy skills from npx skills into a profile
     skills sync [profile|--all]
                             Re-materialize skill links
     help, -h, --help        Show this help message
@@ -616,10 +648,17 @@ profile's skills.conf (one name per line, # comments) selects the skills
 linked into <profile>/skills; without one the profile gets none. Hand-made
 entries in <profile>/skills are never touched.
 
+'skills install' runs 'npx skills add' in a temporary directory and moves
+the downloaded skills into <profile>/skills as plain copies, outside the
+pool and unknown to npx skills. Pick skills with --skill <name>; without
+it, every skill in the source is installed. Existing entries are never
+replaced.
+
 Examples:
     claude-profile create work
     claude-profile skills register humanize ~/skills/humanize
     claude-profile skills set humanize,optimize work
+    claude-profile skills install work vercel-labs/agent-skills --skill frontend-design
     claude-profile use work
     claude                          # runs with the "work" profile
     claude-profile off              # back to ~/.claude
