@@ -41,17 +41,12 @@ Other shells, the IDE and scripts keep using `~/.claude`.
 | `claude-profile create <name>` | Create a new profile |
 | `claude-profile which <name>` | Show a profile's config directory |
 | `claude-profile delete <name>` | Delete a profile (with confirmation) |
-| `claude-profile skills` | List the active profile's skills: pool skills with their status, then copies and links outside the pool |
-| `claude-profile skills register <name> <path>` | Register a skill folder in the skill pool |
-| `claude-profile skills unregister <name>` | Remove a skill from the pool |
-| `claude-profile skills add <skill> [profile]` | Add a pool skill to a profile |
-| `claude-profile skills remove <skill> [profile]` | Remove a pool skill from a profile |
-| `claude-profile skills set <s1,s2,...> [profile]` | Replace a profile's skill selection |
-| `claude-profile skills install [profile] <source> [options]` | Copy skills from `npx skills` into a profile (default: the active one) |
-| `claude-profile skills sync [profile\|--all]` | Relink the picked pool skills into a profile, or into all profiles |
+| `claude-profile skills` | List the active profile's skills |
+| `claude-profile skills add <skill> [profile] [options]` | Add a skill to a profile (default: the active one) |
+| `claude-profile skills remove <skill> [profile]` | Remove a skill from a profile |
 | `claude-profile help` | Show help |
 
-The *skill pool* is the shared list of skills that profiles pick from; [Per-Profile Skills](#per-profile-skills) explains it.
+[Per-Profile Skills](#per-profile-skills) explains what `<skill>` can be.
 
 ## How It Works
 
@@ -67,114 +62,75 @@ The profile follows every change to the global file. Claude's own Edit and Write
 
 ### Per-Profile Skills
 
-A profile loads only the skills in its own `<profile>/skills/` folder.
-`claude-profile` fills that folder in two ways:
-
-- **Shared skills** live once on your disk and are linked into every
-  profile that picks them. You manage them through the *skill pool*.
-- **Copied skills** are downloaded with `npx skills` into one profile.
-
-`claude-profile list` shows how many skills each profile's folder holds
-(e.g. `work [skills: 3]`). `claude-profile skills` lists them for the
-active profile.
-
-#### Shared Skills: the Skill Pool
-
-The skill pool is a list of skills that you register once and then pick
-from for each profile. On disk it is one folder, `<data-dir>/skills/`,
-next to your profile folders. It holds one link per registered skill;
-nothing is copied.
-
-1. **Register** a skill once. This puts a link to the skill's folder into
-   the pool. The folder must contain a `SKILL.md`.
-2. **Pick** skills for each profile. The names go into the profile's
-   `skills.conf`.
-3. **Sync.** The tool links each picked skill into `<profile>/skills/`.
-   The commands that change a selection sync by themselves.
+A profile loads only the skills in its own `<profile>/skills/` folder, and
+that folder is the only record of them. `claude-profile skills add` puts a
+skill there. What it does depends on what you give it:
 
 ```sh
-# 1. Register skills
-claude-profile skills register api-design ~/skills/api-design
-claude-profile skills register ui-design  ~/skills/ui-design
+# A name: links a skill that npx skills installed globally (~/.agents/skills)
+claude-profile skills add grill-plan
 
-# 2. Pick the skills for each profile (this also syncs)
-claude-profile skills set api-design backend
-claude-profile skills set api-design,ui-design fullstack
+# A folder: links that folder (write it with a '/')
+claude-profile skills add ~/skills/humanize
 
-# Or change one at a time
-claude-profile skills add ui-design backend
-claude-profile skills remove ui-design backend
+# A GitHub link or owner/repo: downloads the skill with npx skills and copies it in
+claude-profile skills add https://github.com/mastra-ai/mastra/tree/main/.claude/skills/react-best-practices
+claude-profile skills add vercel-labs/agent-skills --skill frontend-design
 ```
 
-Every step is a link, so all profiles use the same files. When you edit
-`~/skills/api-design`, both profiles see the change at once:
+These commands act on the active profile. To pick another profile, put its
+name after the skill: `claude-profile skills add grill-plan work`.
+
+`claude-profile skills` lists the active profile's skills, and
+`claude-profile list` shows how many each profile has:
 
 ```
-~/skills/api-design/                  the skill files
-  ↑
-<data-dir>/skills/api-design          the pool: one link per registered skill
-  ↑
-backend/skills/api-design             a link in each profile that picked it
-fullstack/skills/api-design
+$ claude-profile skills
+Profile: react
+  grill-plan               link -> ~/.agents/skills/grill-plan
+  react-best-practices     copy
 ```
 
-Details:
+A **link** follows its source. When `npx skills update -g` updates
+`~/.agents/skills/grill-plan`, or when you edit `~/skills/humanize`, every
+profile that links it sees the change. The folder must contain a
+`SKILL.md`, and the link takes the folder's name. If the folder is deleted,
+`claude-profile skills` shows the link as `(missing)`.
 
-- `skills.conf` is plain text: one skill name per line, `#` comments
-  allowed. **No `skills.conf` means the profile gets no skills**, so a new
-  profile starts empty.
-- The tool only creates or removes links that point into the pool.
-  Folders, files and links you put into `<profile>/skills/` yourself are
-  never touched. When one has the same name as a picked skill, the tool
-  reports it and leaves your entry in place.
-- Links change only when you run a `skills` command; switching profiles
-  does no file work. After you unregister a skill, run
-  `claude-profile skills sync --all` to remove its links from profiles.
-- The profile name `skills` is reserved for the pool folder.
+A **copy** is a plain folder in the profile:
 
-To put a skill from GitHub into the pool, download it with `npx skills`
-first, then register the downloaded folder:
+- `claude-profile` runs `npx skills add <source> [options] -a claude-code --copy -y`
+  in a temporary directory, then moves each downloaded skill into
+  `<profile>/skills/`.
+- `npx skills` never sees the profile: nothing lands in `~/.agents`, its
+  global lock file or `npx skills list -g`, and your shell does not switch
+  profiles.
+- Pick skills with `--skill <name>`. Without it, every skill in the source
+  is copied. A link to one skill's folder copies just that skill.
+- A copy does not follow later changes to its source. To update one,
+  remove it and add it again.
+
+`claude-profile skills add` never replaces a skill that is already in the
+profile. `claude-profile skills remove <skill> [profile]` deletes a link at
+once, without touching its source, and asks before it deletes a copy.
+
+#### A GitHub Skill in Several Profiles
+
+To share a GitHub skill between profiles and keep it up to date, install it
+globally with `npx skills` once, then add it by name to each profile:
 
 ```sh
 npx skills add https://github.com/mastra-ai/mastra/tree/main/.claude/skills/react-best-practices -g -a codex -y
-claude-profile skills register react-best-practices ~/.agents/skills/react-best-practices
 claude-profile skills add react-best-practices react
+claude-profile skills add react-best-practices work
 ```
 
 - `-g -a codex` puts the skill in `~/.agents/skills` only. If you also
   pick `claude-code`, `npx skills` links the skill into `~/.claude/skills`
   too, or into the active profile when one is active.
-- `npx skills update -g` updates the folder in place, and every profile
-  sees the update through its link.
+- `npx skills update -g` updates the skill for every profile.
 - The skill shows in `npx skills list -g`, and every agent that reads
   `~/.agents/skills` sees it.
-
-#### Copied Skills: npx skills
-
-`claude-profile skills install` uses [`npx skills`](https://www.npmjs.com/package/skills)
-only to download skills, and copies them into one profile:
-
-```sh
-claude-profile skills install work vercel-labs/agent-skills --skill frontend-design
-
-# Without a profile name: into the active profile
-claude-profile skills install https://github.com/mastra-ai/mastra/tree/main/.claude/skills/react-best-practices
-```
-
-- It runs `npx skills add <source> [options] -a claude-code --copy -y` in a
-  temporary directory, then moves each downloaded skill into
-  `<profile>/skills/` as a plain folder.
-- `npx skills` never sees the profile: nothing lands in `~/.agents`, its
-  global lock file or `npx skills list -g`, and your shell does not switch
-  profiles.
-- Pick skills with `--skill <name>`. Without it, every skill in the source
-  is installed. A link to one skill's folder installs just that skill.
-- A source always contains `/` or `:`, and a profile name never does; that
-  is how the tool tells them apart. Write a local folder as `./name`.
-- A copy does not follow later changes to its source. A skill that
-  already exists in the profile is never replaced; to update one, delete
-  its folder and install it again.
-- `claude-profile skills` lists copied skills as `copy (not in pool)`.
 
 ### Profile Storage
 

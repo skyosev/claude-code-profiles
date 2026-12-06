@@ -6,14 +6,14 @@ SCRIPT=$1
 SH=bash  # dash rejects the hyphenated function name; zsh untested
 T=$(mktemp -d "${TMPDIR:-/tmp}/smoke.XXXX")
 P="$T/xdg/claude-profiles"
-mkdir -p "$T/bin" "$T/src/alpha" "$T/src/beta" "$T/proj" "$T/tmp"
+mkdir -p "$T/bin" "$T/.agents/skills/alpha" "$T/src/beta" "$T/proj" "$T/tmp"
 printf '#!/bin/sh\necho "CFG=${CLAUDE_CONFIG_DIR:-<unset>}"\n' > "$T/bin/claude"
 for t in curl wget; do printf '#!/bin/sh\necho %s >> "%s/net.log"\nexit 1\n' "$t" "$T" > "$T/bin/$t"; done
 # Fake `npx skills add`: logs its arguments and "downloads" one skill into
 # the project-level .claude/skills of the directory it runs in.
 printf '#!/bin/sh\necho "$*" > "%s/npx.log"\nmkdir -p .claude/skills/fetched && echo fetched > .claude/skills/fetched/SKILL.md\n' "$T" > "$T/bin/npx"
 chmod +x "$T/bin/"*
-printf -- '---\nname: alpha\ndescription: a\n---\n' > "$T/src/alpha/SKILL.md"
+printf -- '---\nname: alpha\ndescription: a\n---\n' > "$T/.agents/skills/alpha/SKILL.md"
 printf -- '---\nname: beta\ndescription: b\n---\n' > "$T/src/beta/SKILL.md"
 mkdir -p "$T/.claude" && echo rules > "$T/.claude/CLAUDE.md"
 
@@ -43,34 +43,37 @@ CFG=<unset>"                                                         'claude-pro
 exact "which home"                "$P/home"                          'claude-profile which home'
 has   "which needs a name"        "usage: claude-profile which <name>" 'claude-profile which'
 has   "reject ../x"               "invalid profile name"             'claude-profile create ../x'
-has   "reject SKILLS"             "reserved"                         'claude-profile create SKILLS'
 has   "reject option-like name"   "must not start with '-'"          'claude-profile create --init'
-has   "skills lists copies, no pool" "$(printf '%-24s %s' own 'copy (not in pool)')" 'mkdir -p "$P/work/skills/own"; claude-profile use work >/dev/null; claude-profile skills; rm -r "$P/work/skills/own"'
-has   "register alpha"            "Registered skill: alpha"          'claude-profile skills register alpha "$T/src/alpha"'
-has   "register beta"             "Registered skill: beta"           'claude-profile skills register beta "$T/src/beta"'
-has   "register needs SKILL.md"   "does not contain a SKILL.md"      'claude-profile skills register gamma "$T/proj"'
 exact "new profile gets none"     "<>"                               "claude-profile create p3 >/dev/null; $(skills_of p3)"
-exact "add without skills.conf"   "<alpha >"                         "claude-profile skills add alpha p3 >/dev/null; $(skills_of p3)"
-exact "skills set"                "<beta >"                          "claude-profile skills set beta p3 >/dev/null; $(skills_of p3)"
-exact "skills add"                "<alpha beta >"                    "claude-profile skills add alpha p3 >/dev/null; $(skills_of p3)"
-exact "skills remove"             "<alpha >"                         "claude-profile skills remove beta p3 >/dev/null; $(skills_of p3)"
-exact "CRLF skills.conf"          "<beta >"                          "printf 'beta\\r\\n' > \"\$P/p3/skills.conf\"; claude-profile skills sync p3 >/dev/null; $(skills_of p3)"
-has   "skills status"             "beta                     linked"  'claude-profile use p3 >/dev/null; claude-profile skills'
-has   "hand-made entry kept"      "<alpha beta mine >"               "mkdir \"\$P/p3/skills/mine\"; claude-profile skills set alpha,beta p3 >/dev/null; $(skills_of p3)"
-has   "list counts skills"        "home [skills: 0]"                 'claude-profile list'
-exact "unregister + sync --all"   "<beta mine >"                     "claude-profile skills unregister alpha >/dev/null 2>&1; claude-profile skills sync --all >/dev/null 2>&1; $(skills_of p3)"
+has   "skills on an empty profile" "(no skills)"                     'claude-profile use p3 >/dev/null; claude-profile skills'
+exact "add a name from ~/.agents" "Linked alpha -> $T/.agents/skills/alpha
+$T/.agents/skills/alpha"                                             'claude-profile skills add alpha p3; readlink "$P/p3/skills/alpha"'
+has   "add an unknown name"       "no skill 'nope' in"               'claude-profile skills add nope p3'
+exact "add a folder"              "Linked beta -> $T/src/beta
+$T/src/beta"                                                         'claude-profile skills add "$T/src/beta/" p3; readlink "$P/p3/skills/beta"'
+has   "add a folder needs SKILL.md" "does not contain a SKILL.md"    'claude-profile skills add "$T/proj" p3'
+has   "add never replaces"        "'alpha' is already in profile 'p3'" 'claude-profile skills add alpha p3'
+has   "add a name, no npx options" "unexpected argument '--skill'"   'claude-profile skills add alpha work --skill x'
+has   "add needs a skill"         "usage: claude-profile skills add <skill>" 'claude-profile skills add'
+has   "add from npx copies"       "Copied fetched"                   'claude-profile skills add owner/repo work --skill fetched'
+exact "add relays to npx"         "skills add owner/repo --skill fetched -a claude-code --copy -y" 'cat "$T/npx.log"'
+exact "copied skill is a folder"  "fetched"                          '[ -L "$P/work/skills/fetched" ] || cat "$P/work/skills/fetched/SKILL.md"'
+exact "add cleans up"             "<>"                               'printf "<%s>" "$(ls "$T/tmp")"'
+exact "add never overwrites a copy" "mine"                           'echo mine > "$P/work/skills/fetched/SKILL.md"; claude-profile skills add owner/repo work --skill fetched >/dev/null 2>&1; cat "$P/work/skills/fetched/SKILL.md"'
+exact "add defaults to active profile" "fetched
+skills add https://host/o/r/tree/main/x -a claude-code --copy -y" 'claude-profile use p3 >/dev/null; claude-profile skills add https://host/o/r/tree/main/x >/dev/null; cat "$P/p3/skills/fetched/SKILL.md" "$T/npx.log"'
+has   "add, mistyped profile"     "profile 'nope' does not exist"    'claude-profile skills add owner/repo nope'
+has   "add a name already copied" "'fetched' is already in profile 'p3'" 'claude-profile skills add fetched p3'
+has   "skills lists a link"       "$(printf '%-24s %s' alpha 'link -> ~/.agents/skills/alpha')" 'claude-profile use p3 >/dev/null; claude-profile skills'
+has   "skills lists a copy"       "$(printf '%-24s %s' fetched copy)" 'claude-profile use p3 >/dev/null; claude-profile skills'
+has   "skills lists a missing link" "$(printf '%-24s %s' ghost 'link -> ~/gone (missing)')" 'ln -s "$T/gone" "$P/p3/skills/ghost"; claude-profile use p3 >/dev/null; claude-profile skills; rm "$P/p3/skills/ghost"'
+has   "list counts skills"        "p3 [skills: 3]"                   'claude-profile list'
+has   "list counts none"          "home [skills: 0]"                 'claude-profile list'
+exact "remove a link, keep source" "<beta fetched > kept"            "claude-profile skills remove alpha p3 >/dev/null; $(skills_of p3); [ -d \"\$T/.agents/skills/alpha\" ] && printf ' kept'"
+exact "remove a copy, declined"   "<beta fetched >"                  "printf 'n\\n' | claude-profile skills remove fetched p3 >/dev/null; $(skills_of p3)"
+exact "remove a copy, confirmed"  "<beta >"                          "printf 'y\\n' | claude-profile skills remove fetched p3 >/dev/null; $(skills_of p3)"
+has   "remove an unknown skill"   "'nope' is not in profile 'p3'"    'claude-profile skills remove nope p3'
 has   "bare command lists"        "> home (active)"                  'claude-profile use home >/dev/null; claude-profile'
-has   "install copies a skill"    "Installed skill: fetched"         'claude-profile skills install work owner/repo --skill fetched'
-exact "install relays to npx"     "skills add owner/repo --skill fetched -a claude-code --copy -y" 'cat "$T/npx.log"'
-exact "installed skill is a copy" "fetched"                          '[ -L "$P/work/skills/fetched" ] || cat "$P/work/skills/fetched/SKILL.md"'
-exact "install cleans up"         "<>"                               'printf "<%s>" "$(ls "$T/tmp")"'
-exact "install never overwrites"  "mine"                             'echo mine > "$P/work/skills/fetched/SKILL.md"; claude-profile skills install work owner/repo --skill fetched >/dev/null 2>&1; cat "$P/work/skills/fetched/SKILL.md"'
-exact "install defaults to active profile" "fetched
-skills add https://host/o/r/tree/main/x -a claude-code --copy -y" 'claude-profile use p3 >/dev/null; claude-profile skills install https://host/o/r/tree/main/x >/dev/null; cat "$P/p3/skills/fetched/SKILL.md" "$T/npx.log"'
-has   "install, mistyped profile" "profile 'nope' does not exist"    'claude-profile skills install nope owner/repo'
-has   "install by name, no source" "usage: claude-profile skills install [profile] <source>" 'claude-profile skills install work'
-has   "skills lists installed copy" "$(printf '%-24s %s' fetched 'copy (not in pool)')" 'claude-profile use work >/dev/null; claude-profile skills'
-has   "skills lists foreign link" "$(printf '%-24s %s' ext 'link (not in pool)')" 'ln -s "$T/src/alpha" "$P/work/skills/ext"; claude-profile use work >/dev/null; claude-profile skills; rm "$P/work/skills/ext"'
 has   "list counts copied skills" "work [skills: 1]"                 'claude-profile list'
 has   "delete"                    "Deleted profile: home"            'printf "y\n" | claude-profile delete home'
 exact "delete keeps global CLAUDE.md" "rules"                        'cat "$T/.claude/CLAUDE.md"'
@@ -84,8 +87,8 @@ has   "no update command"         "unknown command 'update'"         'claude-pro
 has   "no local/auto commands"    "unknown command 'auto'"           'claude-profile local >/dev/null 2>&1; claude-profile auto'
 has   "no default command"        "unknown command 'default'"        'claude-profile default p3'
 has   "no version command"        "unknown command 'version'"        'claude-profile version'
-has   "no skills reset"           "unknown skills command 'reset'"   'claude-profile skills reset p3'
-exact "help lists none of them"   "0"                                'claude-profile help | grep -c -E -e "^    (update|local|auto|default|version|skills reset)" -e "--init|--force"'
+exact "no pool commands"          "6"                                'for c in reset register unregister set sync install; do claude-profile skills $c x p3; done 2>&1 | grep -c "unknown skills command"'
+exact "help lists none of them"   "0"                                'claude-profile help | grep -c -E -e "^    (update|local|auto|default|version|skills (reset|register|unregister|set|sync|install))" -e "--init|--force|skills\.conf|pool"'
 exact "no MSYS code"              "0"                                "grep -c -i -E 'msys|cygpath|LOCALAPPDATA|junction|mklink' '$SCRIPT'"
 
 echo "== $pass passed, $fail failed"

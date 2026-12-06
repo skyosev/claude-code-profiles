@@ -24,34 +24,28 @@ Profile data lives at `$XDG_DATA_HOME/claude-profiles/` (default `~/.local/share
 | `claude-profile create <name>` | Create a new profile |
 | `claude-profile which <name>` | Show a profile's config directory |
 | `claude-profile delete <name>` | Delete a profile (with confirmation) |
-| `claude-profile skills ...` | Manage the shared skill pool and per-profile selections, or copy skills in with `npx skills` (see below) |
+| `claude-profile skills [add\|remove] ...` | List, add or remove a profile's skills (see below) |
 | `claude-profile help` | Show help |
 
 ## Per-Profile Skills
 
-A shared skill pool lives at `<data-root>/skills/` (the profile name
-`skills` is therefore reserved and rejected by validation). `skills
-register <name> <path>` symlinks a skill source directory (must contain
-`SKILL.md`) into the pool.
+`<profile>/skills/` is the only record of a profile's skills; there is no
+manifest or registry. `skills add <skill> [profile] [options]` takes:
 
-Each profile may have a `skills.conf` manifest (one pool-skill name per
-line, `#` comments). Absent or empty manifest = no skills.
+- a bare name (no `/` or `:`): links `~/.agents/skills/<name>`, the global
+  folder of `npx skills`;
+- an existing folder (must contain `SKILL.md`): links its absolute path
+  under the folder's name;
+- anything else, as a source for `npx skills`: runs `npx skills add
+  <source> [options] -a claude-code --copy -y` in a `mktemp -d` directory
+  (project scope, so `~/.agents` and the global lock stay untouched), then
+  moves each folder from its `.claude/skills/` into `<profile>/skills/`.
 
-Sync (`skills sync`, also run by every manifest-editing command) is
-two-pass: remove managed links that are dangling or undesired, then
-create missing ones. A link is *managed* iff its literal target lies
-under the pool directory — anything else in `<profile>/skills/`
-(hand-made symlinks, real dirs) is never touched; name collisions warn
-and the unmanaged entry wins. Sync never runs on `use`.
-
-`skills install [profile] <source> [options]` runs `npx skills add
-<source> [options] -a claude-code --copy -y` in a `mktemp -d` directory
-(project scope, so `~/.agents` and the global lock stay untouched), then
-moves each folder from its `.claude/skills/` into `<profile>/skills/`. The
-copies are unmanaged entries; existing entries are never replaced.
-Every source contains `/` or `:` and no profile name does, so a first
-argument without them is the profile; otherwise the active profile is used.
-`list` counts every skill directory or link in `<profile>/skills/`.
+The second argument is the profile unless it starts with `-` (npx options
+do; profile names never do); without it the active profile is used. `add`
+never replaces an existing entry. `skills remove` deletes a link at once
+and asks before it deletes a folder. `list` counts every skill directory
+or link in `<profile>/skills/`.
 
 ## Validation Rules
 
@@ -65,7 +59,7 @@ checkbashisms claude-profile.sh      # Verify no bashisms (hyphenated function n
 sh smoke.sh ./claude-profile.sh      # Run every command against a throwaway data dir
 ```
 
-No build step. `smoke.sh` sources the script into bash with fake `claude`, `curl` and `wget` programs; add or update a check there with every behavioral change.
+No build step. `smoke.sh` sources the script into bash with fake `claude`, `curl`, `wget` and `npx` programs; add or update a check there with every behavioral change.
 
 ## When Modifying
 
