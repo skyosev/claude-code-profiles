@@ -35,7 +35,7 @@ Other shells, the IDE and scripts keep using `~/.claude`.
 
 | Command | Description |
 |---------|-------------|
-| `claude-profile list` | List all profiles; `>` marks the active one. Also runs with no command |
+| `claude-profile list` | List all profiles; `>` marks the active one, or a closing line says none is active. Also runs with no command |
 | `claude-profile use <name>` | Switch this shell to a profile |
 | `claude-profile off` | Switch this shell back to `~/.claude` |
 | `claude-profile create <name>` | Create a new profile |

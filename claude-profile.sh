@@ -215,6 +215,8 @@ claude-profile() {
             done
             if [ "$_cp_found" -eq 0 ]; then
                 printf 'No profiles found. Create one with: claude-profile create <name>\n'
+            elif [ -z "$_cp_active" ]; then
+                printf '\nNo active profile: claude uses %s\n' "${CLAUDE_CONFIG_DIR:-~/.claude}"
             fi
             ;;
 

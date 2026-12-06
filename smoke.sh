@@ -35,6 +35,8 @@ has   "create work"               "Created profile: work"            'claude-pro
 has   "create home"               "Created profile: home"            'claude-profile create home'
 exact "create links CLAUDE.md"    "$T/.claude/CLAUDE.md"             'readlink "$P/home/CLAUDE.md"'
 has   "list"                      "  work"                           'claude-profile list'
+has   "list says none is active"  "No active profile: claude uses ~/.claude" 'claude-profile list'
+has   "list names a foreign dir"  "No active profile: claude uses /elsewhere" 'CLAUDE_CONFIG_DIR=/elsewhere claude-profile list'
 exact "plain claude keeps ~/.claude" "CFG=<unset>"                   'claude'
 exact "use home"                  "Switched to profile: home
 CFG=$P/home"                                                         'claude-profile use home; claude'
@@ -74,6 +76,7 @@ exact "remove a copy, declined"   "<beta fetched >"                  "printf 'n\
 exact "remove a copy, confirmed"  "<beta >"                          "printf 'y\\n' | claude-profile skills remove fetched p3 >/dev/null; $(skills_of p3)"
 has   "remove an unknown skill"   "'nope' is not in profile 'p3'"    'claude-profile skills remove nope p3'
 has   "bare command lists"        "> home (active)"                  'claude-profile use home >/dev/null; claude-profile'
+exact "active profile has no note" "0"                               'claude-profile use home >/dev/null; claude-profile | grep -c "No active profile"'
 has   "list counts copied skills" "work [skills: 1]"                 'claude-profile list'
 has   "delete"                    "Deleted profile: home"            'printf "y\n" | claude-profile delete home'
 exact "delete keeps global CLAUDE.md" "rules"                        'cat "$T/.claude/CLAUDE.md"'
